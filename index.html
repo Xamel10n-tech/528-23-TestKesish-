@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Quiz — Takrorlash / Imtihon</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:#172033;
+    --muted:#97a0b3;
+    --green-start:#06b66a;
+    --green-end:#10b981;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+    font-family:Inter,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;
+    background: linear-gradient(180deg,#071025 0%, #07101a 100%);
+    color:#e6eef8;
+    padding:24px;
+  }
+  .wrap{
+    width: 420px;
+    max-width:95%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:20px;
+    padding:26px;
+    box-shadow: 0 10px 30px rgba(2,6,23,0.7);
+    border: 1px solid rgba(255,255,255,0.03);
+  }
+  h1{margin:0 0 8px; font-size:22px; text-align:center}
+  p.lead{margin:0 0 18px; text-align:center; color:var(--muted)}
+  .card{background:var(--card); border-radius:14px; padding:14px; margin-bottom:12px; cursor:pointer; border:1px solid rgba(255,255,255,0.03); transition:transform .15s, background .15s}
+  .card:hover{transform:translateY(-4px)}
+  .card .title{font-weight:600; font-size:16px; display:flex; align-items:center; gap:10px; justify-content:center}
+  .card .sub{font-size:13px; color:var(--muted); margin-top:6px; text-align:center}
+  .exam{ background: linear-gradient(90deg, rgba(6,182,106,0.12), rgba(16,185,129,0.12)); border:none; box-shadow: 0 6px 26px rgba(16,185,129,0.06) inset;}
+  .buttons{display:flex; gap:10px; justify-content:center; margin-top:10px}
+  button.btn{padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:600}
+  button.primary{background:linear-gradient(90deg,var(--green-start),var(--green-end)); color:white}
+  .hidden{display:none}
+  .center{display:flex; align-items:center; justify-content:center}
+  /* quiz */
+  .question-box{background:var(--card); padding:18px; border-radius:12px; margin-top:12px}
+  .qtext{font-weight:600; font-size:16px}
+  .options{margin-top:12px; display:flex; flex-direction:column; gap:10px}
+  .option{background:rgba(255,255,255,0.02); padding:10px; border-radius:10px; display:flex; gap:10px; align-items:center; cursor:pointer; border:1px solid rgba(255,255,255,0.02)}
+  .option:hover{background:rgba(255,255,255,0.03)}
+  .option.disabled{opacity:0.7; cursor:default}
+  .option.correct{border-color:rgba(16,185,129,0.7); box-shadow:0 6px 20px rgba(16,185,129,0.06)}
+  .option.wrong{border-color:rgba(239,68,68,0.7); box-shadow:0 6px 20px rgba(239,68,68,0.04)}
+  .meta{display:flex; justify-content:space-between; margin-top:12px; color:var(--muted); font-size:13px}
+  .result{text-align:center; padding:18px; border-radius:12px; margin-top:12px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01))}
+  .small{font-size:13px; color:var(--muted)}
+  .loader{height:8px;background:rgba(255,255,255,0.04); border-radius:999px; overflow:hidden}
+  .loader > i{display:block;height:100%; background:linear-gradient(90deg,#2b6bff,#06b66a); width:0%; transition:width .3s}
+  .note{margin-top:10px; font-size:13px; color:var(--muted)}
+  footer{margin-top:14px; text-align:center; color:var(--muted); font-size:13px}
+  a.link{color:#9bd7b5; text-decoration:none}
+</style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <div id="menu">
+      <h1>Assalomu aleykum!</h1>
+      <p class="lead">Quiz testiga xush kelibsiz — tayyor bo'lsangiz rejimni tanlang.</p>
+
+      <div class="card" id="repeatCard">
+        <div class="title">📘 Takrorlash</div>
+        <div class="sub">Barcha savollar (ketma-ket)</div>
+      </div>
+
+      <div class="card exam" id="examCard">
+        <div class="title">🎓 Imtihon</div>
+        <div class="sub">30 ta tasodifiy savol</div>
+      </div>
+
+      <div style="margin-top:10px" class="center">
+        <button class="btn" id="reloadBtn">DOCXni qayta yukla</button>
+      </div>
+
+      <div class="note">Fayl manbai: <span id="sourcePath" class="small"></span></div>
+      <div class="note">Agar GitHub Pages ga yuklaganda lokal path ishlamasa, DOCX faylni repoga joylab URLni <code>DOCX_URL</code> ga yozing.</div>
+    </div>
+
+    <div id="loader" class="hidden">
+      <h1>Fayl o‘qilmoqda...</h1>
+      <div class="loader"><i id="loadbar"></i></div>
+      <p class="note">Bu biroz vaqt olishi mumkin — sabr qiling.</p>
+    </div>
+
+    <div id="quiz" class="hidden">
+      <div class="meta">
+        <div>Savol: <span id="qIndex">1</span>/<span id="qTotal">0</span></div>
+        <div>Ball: <span id="score">0</span></div>
+      </div>
+
+      <div class="question-box">
+        <div class="qtext" id="qText">Question text</div>
+        <div class="options" id="options"></div>
+
+        <div class="meta" style="margin-top:14px">
+          <div id="feedback" class="small"></div>
+          <div id="timeLeft" class="small"></div>
+        </div>
+
+        <div class="buttons" style="margin-top:14px">
+          <button class="btn" id="prevBtn">Oldingi</button>
+          <button class="btn primary" id="nextBtn">Keyingi</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="end" class="hidden">
+      <div class="result">
+        <h2>Natija</h2>
+        <p>Siz yig‘gan ball: <strong id="finalScore">0</strong></p>
+        <p class="small" id="summaryText"></p>
+        <div style="margin-top:12px" class="buttons">
+          <button class="btn" id="tryAgain">Yana bir bor</button>
+          <button class="btn primary" id="backHome">Bosh menyuga</button>
+        </div>
+      </div>
+    </div>
+
+    <footer>Quiz tizimi • DOCX dan avtomatik pars qilish</footer>
+  </div>
+
+<!-- mammoth.js CDN -->
+<script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+
+<script>
+/*
+  Avvalgi uploaddan olingan lokal docx path (developer instruktsiyasiga binoan shu pathni ishlatamiz)
+  Agar GitHub Pages yoki hostingda ishlaganda local path ishlamasa — DOCX_URL ni hostingdagi fayl url bilan almashtiring.
+*/
+const DOCX_URL = '/mnt/data/С528 -тест кесиш.docx'; // <-- developer tomonidan kiritilgan path
+
+// App state
+let allQuestions = []; // {question, options:[..], answer: index}
+let currentList = [];
+let indexNow = 0;
+let score = 0;
+
+const menu = document.getElementById('menu');
+const loader = document.getElementById('loader');
+const quizEl = document.getElementById('quiz');
+const endEl = document.getElementById('end');
+const sourcePathEl = document.getElementById('sourcePath');
+
+sourcePathEl.textContent = DOCX_URL;
+
+// UI refs
+const qIndexEl = document.getElementById('qIndex');
+const qTotalEl = document.getElementById('qTotal');
+const qTextEl = document.getElementById('qText');
+const optionsEl = document.getElementById('options');
+const scoreEl = document.getElementById('score');
+const feedbackEl = document.getElementById('feedback');
+const loadbar = document.getElementById('loadbar');
+
+document.getElementById('repeatCard').addEventListener('click', ()=>{
+  if(allQuestions.length === 0){ alert('Savollar hali yuklanmagan. "DOCXni qayta yukla" tugmasini bosing.'); return; }
+  startQuiz([...allQuestions]); // barcha savollar ketma-ket
+});
+document.getElementById('examCard').addEventListener('click', ()=>{
+  if(allQuestions.length === 0){ alert('Savollar hali yuklanmagan. "DOCXni qayta yukla" tugmasini bosing.'); return; }
+  // tasodifiy 30 ta
+  const shuffled = [...allQuestions].sort(()=>Math.random()-0.5);
+  startQuiz(shuffled.slice(0, Math.min(30, shuffled.length)));
+});
+
+document.getElementById('reloadBtn').addEventListener('click', ()=>{ loadDocxAndParse(); });
+
+document.getElementById('nextBtn').addEventListener('click', ()=>{ nextQuestion(); });
+document.getElementById('prevBtn').addEventListener('click', ()=>{ prevQuestion(); });
+document.getElementById('backHome').addEventListener('click', ()=>{ goHome(); });
+document.getElementById('tryAgain').addEventListener('click', ()=>{ 
+  if(currentList.length>0) startQuiz(currentList.slice()); 
+  else goHome();
+});
+
+function show(elem){ elem.classList.remove('hidden'); }
+function hide(elem){ elem.classList.add('hidden'); }
+
+function loadProgress(p){
+  loadbar.style.width = Math.min(100, Math.round(p*100)) + '%';
+}
+
+/* DOCX yuklash va parsing */
+async function loadDocxAndParse(){
+  menu.style.display='none';
+  hide(menu);
+  show(loader);
+  loadProgress(0.05);
+
+  try {
+    // fetch docx as arrayBuffer
+    const resp = await fetch(DOCX_URL);
+    if(!resp.ok) throw new Error('Fayl topilmadi yoki fetch xatosi: ' + resp.status);
+    const ab = await resp.arrayBuffer();
+
+    loadProgress(0.25);
+
+    // Mammoth: extract raw text (paragraflar bilan)
+    const result = await mammoth.extractRawText({arrayBuffer: ab});
+    const raw = result.value; // text with \n
+    loadProgress(0.6);
+    // Parse the raw text into questions
+    const parsed = parseQuestionsFromRawText(raw);
+    allQuestions = parsed;
+    loadProgress(1);
+    hide(loader);
+    show(menu);
+    alert('Savollar muvaffaqiyatli yuklandi: ' + allQuestions.length + ' ta savol topildi.');
+  } catch (err){
+    hide(loader);
+    show(menu);
+    console.error(err);
+    alert('DOCX faylni o‘qishda xato: ' + err.message + '\nAgar siz GitHub Pages ga yuklayotgan bo‘lsangiz, iltimos DOCX faylni repoga qo‘yib URLni DOCX_URL ga yozing.');
+  }
+}
+
+// Parser: juda tolerant bo‘lishi uchun
+function parseQuestionsFromRawText(raw){
+  // 1) split lines and trim
+  const lines = raw.split(/\r?\n/).map(l=>l.trim()).filter((l,i,arr)=>!(l==='' && (i>0 && arr[i-1]===''))); // remove double blanks
+  const questions = [];
+  let i = 0;
+
+  while(i < lines.length){
+    // Try to detect a block: question line followed by 4 option lines
+    // Skip lines that are too short (like headings)
+    const maybeQ = lines[i];
+    // find next 4 non-empty lines
+    const opts = [];
+    let j = i+1;
+    while(opts.length < 4 && j < lines.length){
+      if(lines[j].length>0) opts.push(lines[j]);
+      j++;
+    }
+    if(opts.length === 4){
+      // We assume maybeQ is question
+      const qText = cleanLeadingNumber(maybeQ);
+      const parsedOpts = [];
+      let answerIndex = 0;
+      for(let k=0;k<4;k++){
+        let op = opts[k];
+        let isCorrect = false;
+        // If option begins with '#' or contains '#', treat as marker
+        if(op.startsWith('#')){
+          isCorrect = true;
+          op = op.slice(1).trim();
+        } else {
+          // also handle cases where '#Word' with no space
+          const idx = op.indexOf('#');
+          if(idx !== -1){
+            isCorrect = true;
+            op = (op.slice(0, idx) + op.slice(idx+1)).trim();
+          }
+        }
+        parsedOpts.push(op);
+        if(isCorrect) answerIndex = k;
+      }
+      // add question if the question text is reasonably long and options are valid
+      if(qText.length>3 && parsedOpts.every(o=>o.length>0)){
+        questions.push({question:qText, options:parsedOpts, answer: answerIndex});
+        // advance i to j
+        i = j;
+        continue;
+      } else {
+        // Not a proper block — advance by 1
+        i++;
+      }
+    } else {
+      // not enough options — advance
+      i++;
+    }
+  }
+
+  // if no questions found, attempt alternative parsing by splitting on double newlines blocks
+  if(questions.length === 0){
+    const blocks = raw.split(/\n{2,}/).map(b=>b.trim()).filter(b=>b.length>0);
+    for(const b of blocks){
+      const partLines = b.split(/\r?\n/).map(x=>x.trim()).filter(x=>x.length>0);
+      if(partLines.length>=5){
+        const qText = cleanLeadingNumber(partLines[0]);
+        const parsedOpts = [];
+        let answerIndex = 0;
+        for(let k=0;k<4;k++){
+          let op = partLines[1+k];
+          let isCorrect=false;
+          if(op.startsWith('#')){ isCorrect=true; op=op.slice(1).trim(); }
+          parsedOpts.push(op);
+          if(isCorrect) answerIndex=k;
+        }
+        questions.push({question:qText, options:parsedOpts, answer:answerIndex});
+      }
+    }
+  }
+
+  return questions;
+}
+
+function cleanLeadingNumber(s){
+  // remove leading numbering like "1." or "12)"
+  return s.replace(/^\d+\s*[\.\)]\s*/, '').trim();
+}
+
+/* QUIZ logic */
+function startQuiz(list){
+  currentList = list;
+  indexNow = 0;
+  score = 0;
+  scoreEl.textContent = score;
+  qTotalEl.textContent = currentList.length;
+  hide(menu); hide(endEl);
+  show(quizEl);
+  renderQuestion();
+}
+
+function renderQuestion(){
+  const qObj = currentList[indexNow];
+  qIndexEl.textContent = indexNow+1;
+  qTextEl.textContent = qObj.question;
+  optionsEl.innerHTML = '';
+  feedbackEl.textContent = '';
+  // create option buttons
+  qObj.options.forEach((opt, idx) => {
+    const div = document.createElement('div');
+    div.className = 'option';
+    div.dataset.index = idx;
+    div.innerHTML = `<div style="flex:1">${opt}</div>`;
+    div.addEventListener('click', ()=> onSelectOption(idx, div));
+    optionsEl.appendChild(div);
+  });
+  // Prev/Next button states
+  document.getElementById('prevBtn').disabled = indexNow === 0;
+  document.getElementById('nextBtn').textContent = indexNow === currentList.length-1 ? 'Tugatish' : 'Keyingi';
+}
+
+function onSelectOption(idx, el){
+  // If already answered (options disabled), do nothing
+  if(el.classList.contains('disabled')) return;
+
+  // Disable all options
+  const optDivs = optionsEl.querySelectorAll('.option');
+  optDivs.forEach(d=> d.classList.add('disabled'));
+
+  const qObj = currentList[indexNow];
+  const correct = qObj.answer === idx;
+
+  if(correct){
+    el.classList.add('correct');
+    feedbackEl.textContent = 'To‘g‘ri ✅';
+    score++;
+    scoreEl.textContent = score;
+  } else {
+    el.classList.add('wrong');
+    feedbackEl.textContent = 'Noto‘g‘ri ❌';
+    // show which was correct
+    const correctEl = [...optDivs].find(d=> Number(d.dataset.index) === qObj.answer);
+    if(correctEl) correctEl.classList.add('correct');
+  }
+  // if last question and answered and "Tugatish" pressed -> show result on next click
+}
+
+function nextQuestion(){
+  // If currently last, finish
+  if(indexNow === currentList.length - 1){
+    showEnd();
+    return;
+  }
+  indexNow++;
+  renderQuestion();
+}
+
+function prevQuestion(){
+  if(indexNow === 0) return;
+  indexNow--;
+  renderQuestion();
+}
+
+function showEnd(){
+  hide(quizEl);
+  show(endEl);
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('summaryText').textContent = `Siz ${currentList.length} savoldan ${score} ta to‘g‘ri javob berdingiz.`;
+}
+
+/* go home */
+function goHome(){
+  hide(quizEl); hide(endEl);
+  show(menu);
+}
+
+/* Auto-load on first open */
+loadDocxAndParse();
+
+</script>
+</body>
+</html>
